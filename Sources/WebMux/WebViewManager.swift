@@ -94,15 +94,31 @@ final class WebViewManager {
         }
     }
 
-    /// Throws away the service's web view (and its web content process) and loads the
-    /// service's home URL in a brand-new one — the same as quitting and relaunching,
-    /// for a single service. Cookies and storage are kept, so the user stays logged in.
+    /// Services whose refresh is in progress (ignores repeated clicks).
+    @ObservationIgnored private var refreshing: Set<UUID> = []
+
+    /// Restarts a service the way quitting and relaunching does, but for that service only:
+    /// stops its background scripts (service workers) and clears its in-memory cache, then
+    /// loads its home URL in a brand-new web view. A plain page reload isn't enough: service
+    /// workers keep running across it and can keep a web app (seen with Telegram) stale.
+    /// Cookies, LocalStorage and IndexedDB are kept, so the user stays logged in.
     func refresh(_ service: Service) {
-        if let old = webViews[service.id] {
-            old.stopLoading()
+        guard refreshing.insert(service.id).inserted else { return }
+        let old = webViews[service.id]
+        old?.stopLoading()
+        let store = old?.configuration.websiteDataStore ?? WKWebsiteDataStore(forIdentifier: service.id)
+        Task {
+            let start = ContinuousClock.now
+            await store.removeData(
+                ofTypes: [WKWebsiteDataTypeServiceWorkerRegistrations, WKWebsiteDataTypeMemoryCache],
+                modifiedSince: .distantPast
+            )
+            // Swap only now, so the new page can't start before its old service worker is gone.
             removeWebView(for: service.id)
+            _ = webView(for: service)
+            refreshing.remove(service.id)
+            Self.logger.info("Refreshed \(service.name, privacy: .public): stopped background scripts and cleared memory cache in \(ContinuousClock.now - start, privacy: .public)")
         }
-        _ = webView(for: service)
     }
 
     func applyFontToAll() {

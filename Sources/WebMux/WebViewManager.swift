@@ -94,8 +94,9 @@ final class WebViewManager {
         }
     }
 
-    /// Services whose refresh is in progress (ignores repeated clicks).
-    @ObservationIgnored private var refreshing: Set<UUID> = []
+    /// Services whose refresh is in progress. Observed by the UI to show a loading indicator;
+    /// also makes repeated clicks no-ops.
+    private(set) var refreshing: Set<UUID> = []
 
     /// Restarts a service the way quitting and relaunching does, but for that service only:
     /// stops its background scripts (service workers) and clears its in-memory cache, then

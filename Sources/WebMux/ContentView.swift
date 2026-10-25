@@ -60,6 +60,21 @@ struct ContentView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .overlay {
+                if let id = selection, webViewManager.refreshing.contains(id) {
+                    ZStack {
+                        Rectangle().fill(.regularMaterial)
+                        VStack(spacing: 10) {
+                            ProgressView()
+                            Text("Refreshing…").foregroundStyle(.secondary)
+                        }
+                    }
+                    .transition(.opacity)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("Refreshing")
+                }
+            }
+            .animation(.easeInOut(duration: 0.15), value: webViewManager.refreshing)
             .background(GeometryReader { geo in
                 Color.clear
                     .onAppear { webViewManager.contentSize = geo.size }
@@ -141,6 +156,10 @@ struct ContentView: View {
                 faviconImage(for: service)
                     .frame(width: 32, height: 32)
                     .clipShape(RoundedRectangle(cornerRadius: 7))
+                    .opacity(webViewManager.refreshing.contains(service.id) ? 0.3 : 1)
+                if webViewManager.refreshing.contains(service.id) {
+                    ProgressView().controlSize(.small)
+                }
             }
         }
         .buttonStyle(.plain)

@@ -12,7 +12,7 @@ info() { printf "\033[1;34m==>\033[0m %s\n" "$1"; }
 ok()   { printf "\033[1;32m==>\033[0m %s\n" "$1"; }
 fail() { printf "\033[1;31m==>\033[0m %s\n" "$1" >&2; exit 1; }
 
-# Version from git, like the Swift build: "v0.4.0-2-g043b9b7" -> bundle version
+# Version from git: "v0.4.0-2-g043b9b7" -> bundle version
 # "0.4.0-2-g043b9b7" (Tauri needs semver), About shows the full describe string.
 bundle_version() {
     local v="${WEBMUX_VERSION#v}"
@@ -78,10 +78,9 @@ install() {
 }
 
 case "${1:-bundle}" in
-    run)     (cd "$SCRIPT_DIR" && cargo run) ;;
     bundle)  bundle ;;
     test)    (cd "$SCRIPT_DIR" && cargo test) ;;
     isolated) test_isolated ;;
     install) install ;;
-    *) fail "Usage: $(basename "$0") [run|bundle|test|isolated|install]" ;;
+    *) fail "Usage: $(basename "$0") [bundle|test|isolated|install]" ;;
 esac

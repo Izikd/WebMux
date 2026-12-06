@@ -295,7 +295,7 @@ pub fn clear_service_workers(profile: [u8; 16], done: impl Fn() + 'static) {
 
 /// Adds JavaScript alert/confirm/prompt and `window.close()` handling to wry's UI
 /// delegate class, and replaces its camera/microphone handler with one that
-/// remembers choices like the Swift app. Applies to web views created afterwards,
+/// remembers per-site choices. Applies to web views created afterwards,
 /// because WebKit checks which methods the delegate has when it is assigned.
 pub fn install_ui_delegate_methods(wk_webview: *mut c_void) {
     static ONCE: Once = Once::new();

@@ -1,6 +1,6 @@
-//! WebMux on Tauri 2: one window with an icon sidebar and one isolated WKWebView
-//! per service. Uses the same files, UserDefaults keys, bundle identifier and
-//! website data stores as the Swift app, so services and logins carry over.
+//! WebMux: one window with an icon sidebar and one isolated WKWebView per service.
+//! Files, UserDefaults keys, bundle identifier and website data stores are the same
+//! as the earlier Swift version's, so services and logins carry over (FEATURES.md).
 
 mod favicon;
 mod logging;
@@ -37,8 +37,8 @@ const GITHUB_URL: &str = "https://github.com/Izikd/WebMux";
 const PRELOAD_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// Sends plain cross-site link clicks to `window.open`, where the popup policy
-/// opens them in the default browser (the Swift app did this in its navigation
-/// delegate, which wry doesn't let us replace). Sign-in links keep navigating here.
+/// opens them in the default browser (wry doesn't let us replace its navigation
+/// delegate, where this would otherwise go). Sign-in links keep navigating here.
 const LINK_SCRIPT: &str = include_str!("../ui/links.js");
 const BLOB_SCRIPT: &str = include_str!("../ui/blob-downloads.js");
 const PAGE_DEBUG_SCRIPT: &str = include_str!("../ui/page-debug.js");
@@ -186,7 +186,7 @@ mod popup_policy {
         }
 
         #[test]
-        fn policy_matches_swift() {
+        fn popup_rules() {
             let opener = u("https://web.telegram.org/a/");
             assert!(opens_in_app(&u("about:blank"), Some(&opener), false));
             assert!(opens_in_app(&u("https://accounts.google.com/o/oauth2/auth"), Some(&opener), false));
@@ -228,7 +228,7 @@ fn new_window_handler(app: AppHandle) -> impl Fn(Url, NewWindowFeatures) -> NewW
             .on_document_title_changed(|window, title| {
                 let _ = window.set_title(if title.is_empty() { "WebMux" } else { &title });
             });
-        // Centre over the main window, like the Swift app.
+        // Centre over the main window.
         if let Some(main) = main_window(&app) {
             let scale = main.scale_factor().unwrap_or(1.0);
             if let (Ok(pos), Ok(size)) = (main.outer_position(), main.outer_size()) {
@@ -263,7 +263,7 @@ fn ensure_webview(app: &AppHandle, service: &Service) -> Result<String, String> 
     let app_for_load = app.clone();
     let debug_pages = native::prefs::bool(DEBUG_PAGES_KEY, false);
     let mut builder = WebviewBuilder::new(&label, WebviewUrl::External(url))
-        // Same store as the Swift app: WKWebsiteDataStore(forIdentifier: service.id).
+        // WKWebsiteDataStore(forIdentifier: service.id), as in the Swift version: keeps logins.
         .profile_identifier(*service.id.as_bytes())
         .user_agent(SAFARI_UA)
         .initialization_script(LINK_SCRIPT)
@@ -382,7 +382,7 @@ fn start_preload(app: AppHandle) {
     });
 }
 
-/// Fetches icons for services that have none, like the Swift app does at launch.
+/// Fetches icons for services that have none (e.g. added by hand to services.json).
 fn fetch_missing_icons(app: AppHandle) {
     std::thread::spawn(move || {
         let missing: Vec<Service> = {

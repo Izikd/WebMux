@@ -2,12 +2,5 @@
 /target/
 /gen/
 
-# Swift app (removed; kept ignored for old checkouts and `git checkout swift-final`)
-.build/
-.swiftpm/
-Package.resolved
-Sources/WebMux/BuildInfo.swift
-WebMux.app/
-
 # macOS
 .DS_Store

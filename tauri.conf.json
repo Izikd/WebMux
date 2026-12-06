@@ -13,7 +13,7 @@
   "bundle": {
     "active": true,
     "targets": ["app"],
-    "icon": ["AppIcon.icns", "icons/icon.png"],
+    "icon": ["AppIcon.icns", "ui/app-icon.png"],
     "copyright": "MIT License",
     "macOS": {
       "minimumSystemVersion": "14.0",

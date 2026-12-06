@@ -1,4 +1,4 @@
-// Injected into every frame of service pages, ported from the Swift app.
+// Injected into every frame of service pages.
 // Downloads of blob: URLs (<a href="blob:…"> clicks and window.open("blob:…")) are
 // read in the page and handed to WebMux, which asks where to save them.
 (function () {

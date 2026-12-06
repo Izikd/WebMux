@@ -2,7 +2,7 @@
 <html>
 <head>
 <meta charset="utf-8">
-<title>Spike test page</title>
+<title>WebMux test page</title>
 <style>
   :root { color-scheme: light dark; }
   body { font: 14px -apple-system, sans-serif; margin: 24px; max-width: 760px; }
@@ -35,8 +35,8 @@
 
 <section>
   <h2>3. Downloads</h2>
-  <p><a id="blob" download="spike-blob.txt">blob: download</a>
-     · <a href="https://httpbin.org/response-headers?Content-Disposition=attachment%3B%20filename%3Dspike-http.json">HTTP attachment</a>
+  <p><a id="blob" download="webmux-blob.txt">blob: download</a>
+     · <a href="https://httpbin.org/response-headers?Content-Disposition=attachment%3B%20filename%3Dwebmux-http.json">HTTP attachment</a>
      · <a href="https://httpbin.org/bytes/2048">HTTP octet-stream</a></p>
   <p class="expect">Expect: each lands in ~/Downloads and this page stays put.</p>
 </section>
@@ -58,7 +58,7 @@
   const out = document.getElementById('out');
   const log = msg => out.textContent += new Date().toLocaleTimeString() + '  ' + msg + '\n';
 
-  const key = 'spike-counter';
+  const key = 'webmux-test-counter';
   const show = () => document.getElementById('count').textContent = localStorage.getItem(key) || '0';
   document.getElementById('inc').onclick = () => { localStorage.setItem(key, (+localStorage.getItem(key) || 0) + 1); show(); };
   show();
@@ -66,7 +66,7 @@
 
   window.addEventListener('message', e => log('message from popup: ' + JSON.stringify(e.data)));
   document.getElementById('popup').onclick = () => {
-    const w = window.open('popup.html?from=' + svc, 'spikepopup', 'width=420,height=320');
+    const w = window.open('popup.html?from=' + svc, 'webmuxtestpopup', 'width=420,height=320');
     log('window.open returned ' + (w ? 'a window' : 'null'));
   };
   document.getElementById('popupext').onclick = () => window.open('https://example.com', '_blank');

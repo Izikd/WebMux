@@ -1,8 +1,8 @@
 use std::process::Command;
 
 fn main() {
-    // Version and build date for the About window, like the Swift app's BuildInfo:
-    // `git describe --tags --always`, overridable by the release workflow.
+    // Version and build date for the About window: `git describe` on v* tags,
+    // overridable by build.sh and the release workflow.
     let version = std::env::var("WEBMUX_VERSION").ok().filter(|v| !v.is_empty()).unwrap_or_else(|| {
         Command::new("git")
             .args(["describe", "--tags", "--match", "v*", "--always", "--dirty"])

@@ -30,7 +30,7 @@ jobs:
         run: |
           export WEBMUX_BUILD_DATE="$(date '+%Y-%m-%d')"
           VERSION="${GITHUB_REF_NAME#v}"
-          # Releases are ad-hoc signed, like the Swift app's releases.
+          # Releases are ad-hoc signed (no Apple Developer ID).
           npx --yes @tauri-apps/cli@2 build --config "{\"version\": \"$VERSION\", \"bundle\": {\"macOS\": {\"signingIdentity\": \"-\"}}}"
 
       - name: Zip app bundle

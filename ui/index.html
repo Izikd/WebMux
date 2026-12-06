@@ -55,7 +55,7 @@
     el.onclick = () => invoke('select_service', { id: s.id });
     el.oncontextmenu = e => { e.preventDefault(); invoke('service_menu', { id: s.id }); };
 
-    // Drag to reorder, like the Swift sidebar.
+    // Drag to reorder.
     el.ondragstart = e => { dragged = s.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', s.id); };
     el.ondragend = () => { dragged = null; render(); };
     el.ondragover = e => { if (dragged) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; } };

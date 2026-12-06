@@ -1,6 +1,6 @@
-//! Finds and downloads icon candidates for a service, like the Swift editor:
+//! Finds and downloads icon candidates for a service:
 //! `<link rel=icon|apple-touch-icon|msapplication…>`, the web app manifest's
-//! icons, and `/favicon.ico`. Candidates are scored the same way.
+//! icons, and `/favicon.ico`, best-scored first.
 
 use std::collections::HashSet;
 use std::io::Read;
@@ -109,7 +109,7 @@ fn download_icon(agent: &ureq::Agent, url: &str, label: &str) -> Option<IconOpti
     let (data, _) = get_bytes(agent, url)?;
     let img = image::load_from_memory(&data).ok()?;
     let (w, h) = (img.width(), img.height());
-    // Same as the Swift app: draw into a 64×64 square.
+    // Draw into a 64×64 square, the size the sidebar shows.
     let resized = img.resize_exact(64, 64, FilterType::Lanczos3);
     let mut png = Vec::new();
     resized.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).ok()?;

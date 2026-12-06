@@ -34,7 +34,9 @@ WebMux/
 │   │                           #   script message handlers, window frame, UserDefaults, relaunch
 │   └── logging.rs              # unified log, subsystem com.webmux.app
 └── ui/                         # index.html (sidebar), editor.html, settings.html, about.html,
-                                # links.js, blob-downloads.js, page-debug.js, test.html
+                                # links.js, blob-downloads.js, page-debug.js; test.html and
+                                # popup.html are a manual test page (add a service with URL
+                                # tauri://localhost/test.html?svc=A)
 ```
 
 ## Key Patterns
@@ -74,7 +76,6 @@ shares its opener's content controller, and adding a name twice throws.
 ./build.sh bundle     # release .app in target/release/bundle/macos/
 ./build.sh isolated   # run the bundle on an APFS clone of your real data (CFFIXED_USER_HOME)
 ./build.sh install    # quit the installed app, replace /Applications/WebMux.app, launch
-./build.sh run        # cargo run (unbundled; different data dirs, no camera)
 ```
 
 Needs Command Line Tools, Rust (`~/.cargo/bin`, the script adds it to PATH) and Node (`npx`).

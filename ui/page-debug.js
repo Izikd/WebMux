@@ -1,5 +1,4 @@
-// Optional page debug logging (Settings > Troubleshooting), ported from the Swift
-// app's PageDebug. Forwards console output, uncaught errors, Worker/WebSocket
+// Optional page debug logging (Settings > Troubleshooting). Forwards console output, uncaught errors, Worker/WebSocket
 // activity and a once-a-minute heartbeat to the unified log (category PageDebug):
 //
 //   log show --last 2h --style compact \

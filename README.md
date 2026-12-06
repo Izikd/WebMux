@@ -61,7 +61,6 @@ Requires macOS 14 (Sonoma)+, Command Line Tools (no Xcode), [Rust](https://rustu
 | `./build.sh bundle` | Release build + `.app` bundle in `target/release/bundle/macos/` |
 | `./build.sh isolated` | Run the bundle on a copy of your data in `/tmp` (your real data is untouched) |
 | `./build.sh install` | Bundle, quit the installed copy, replace `/Applications/WebMux.app`, launch |
-| `./build.sh run` | `cargo run` (unbundled, for quick checks) |
 
 ## Usage
 
@@ -109,12 +108,16 @@ Up to v0.4.0 WebMux was a Swift/SwiftUI app. The current version is built with T
 
 ## Troubleshooting
 
-**Keychain password prompt on every rebuild** — Services like WhatsApp use WebCrypto keys stored in the macOS Keychain. When you rebuild, the binary's code signature changes and macOS asks for permission again. To fix this once:
+**Keychain password prompt after an update or rebuild**: services like WhatsApp use WebCrypto keys stored in the macOS Keychain. When the app's code signature changes, macOS asks for permission again. To stop the prompts:
 
 1. Open **Keychain Access**
-2. Search for **WebCrypto**, and open the entry for `com.webmux.app`
-3. **Access Control** tab
-4. Select **Allow all applications to access this item** → **Save Changes**
+2. Search for **WebCrypto** and open the entry whose account ends in `com.webmux.app`
+3. In the **Access Control** tab, select **Allow all applications to access this item**, then **Save Changes**
+
+**"WebMux is already running"**: only one copy can run at a time, because copies would share the same logins and website data. Quit the other copy (for example an older version) and open WebMux again.
+
+**A service misbehaves**: right-click it → **Refresh**. For more detail, turn on **Settings → Troubleshooting → Debug logging for web pages** and read the log with
+`log show --last 1h --style compact --predicate 'subsystem == "com.webmux.app"'`.
 
 ## Dependencies
 

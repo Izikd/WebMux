@@ -6,12 +6,13 @@
 
 <p align="center">
   All your web apps in one native macOS window.<br>
-  <em>~5 MB · No Electron · Persistent sessions</em>
+  <em>~10 MB · No Electron · Persistent sessions</em>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/macOS-14%2B-blue?logo=apple" alt="macOS 14+">
-  <img src="https://img.shields.io/badge/Swift-6.0-orange?logo=swift" alt="Swift 6.0">
+  <img src="https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri" alt="Tauri 2">
+  <img src="https://img.shields.io/badge/Rust-stable-orange?logo=rust" alt="Rust">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License"></a>
 </p>
 
@@ -47,73 +48,80 @@ Or download the latest `.zip` from [Releases](https://github.com/Izikd/WebMux/re
 ```bash
 git clone git@github.com:Izikd/WebMux.git
 cd WebMux
-./build.sh run
+./build.sh install
 ```
 
-Requires macOS 14 (Sonoma)+ and Swift 6.0+ (included with Xcode 16 or Command Line Tools).
-
-`build.sh` picks a working macOS SDK automatically. Some SDKs (e.g. macOS 27) need a SwiftUI macro plugin that only ships with Xcode, so with Command Line Tools alone the script falls back to the newest installed SDK that can compile the app. Set `SDKROOT` to override.
+Requires macOS 14 (Sonoma)+, Command Line Tools (no Xcode), [Rust](https://rustup.rs) and Node.js (for `npx`).
 
 ## Build Commands
 
 | Command | Description |
 |---|---|
-| `./build.sh build` | Debug build |
-| `./build.sh release` | Optimized release build |
-| `./build.sh run` | Build + bundle + launch |
-| `./build.sh bundle` | Build + create `.app` bundle |
-| `./build.sh install` | Release build + copy to `/Applications` |
-| `./build.sh clean` | Remove build artifacts |
+| `./build.sh test` | Unit tests |
+| `./build.sh bundle` | Release build + `.app` bundle in `target/release/bundle/macos/` |
+| `./build.sh isolated` | Run the bundle on a copy of your data in `/tmp` (your real data is untouched) |
+| `./build.sh install` | Bundle, quit the installed copy, replace `/Applications/WebMux.app`, launch |
+| `./build.sh run` | `cargo run` (unbundled, for quick checks) |
 
 ## Usage
 
-WebMux comes with WhatsApp, Telegram, and Google Messages pre-configured.
-
-- **Add a service** — click **+** in the sidebar, enter a name and URL
-- **Remove a service** — right-click in the sidebar → Remove
-- **Sessions persist** — each service has isolated cookies/storage, no need to re-login after restart
+- **Add a service**: click **+** in the sidebar, search the built-in list or enter a name and URL, pick an icon
+- **Edit or remove a service**: right-click its icon → **Edit…**
+- **Refresh a service**: right-click → **Refresh** (restarts that service, keeps you logged in)
+- **Reorder**: drag icons in the sidebar
+- **Sessions persist**: each service has isolated cookies/storage, no need to re-login after restart
+- Sign-in popups open inside WebMux; other links open in your default browser
 
 ## How It Works
 
-Each service gets its own `WKWebsiteDataStore` for full cookie/storage isolation. Webviews stay alive in memory when switching between services, so pages don't reload. Services are persisted as JSON in `~/Library/Application Support/WebMux/`.
+Each service gets its own WebKit data store (`WKWebsiteDataStore(forIdentifier:)`) for full cookie/storage isolation. Web views stay alive when switching between services, so pages don't reload. Services are persisted as JSON in `~/Library/Application Support/WebMux/`.
 
 <details>
 <summary>Architecture</summary>
 
 ```
 WebMux/
-├── Package.swift              # SPM config, macOS 14+
-├── build.sh                   # Build/bundle/install script
-├── Sources/WebMux/
-│   ├── WebMuxApp.swift        # App entry point
-│   ├── ServiceStore.swift     # Service model + JSON persistence
-│   ├── WebViewManager.swift   # WKWebView pool + session isolation
-│   ├── ContentView.swift      # Sidebar + webview layout
-│   ├── AddServiceView.swift   # Add service sheet
-│   └── FaviconFetcher.swift   # Favicon auto-fetch + disk cache
+├── Cargo.toml, build.rs       # Rust crate; version from git describe
+├── tauri.conf.json            # bundle id, name, signing
+├── build.sh                   # bundle / test / isolated / install
+├── src/
+│   ├── main.rs                # window, sidebar, service web views, popups, downloads
+│   ├── store.rs               # services.json
+│   ├── favicon.rs             # icon discovery
+│   ├── native.rs              # macOS glue (dialogs, camera/mic, save panel, …)
+│   └── logging.rs             # unified log
+└── ui/                        # sidebar, editor, settings, about (HTML/JS)
 ```
 
 | Data | Location |
 |---|---|
 | Service list | `~/Library/Application Support/WebMux/services.json` |
 | Cached favicons | `~/Library/Application Support/WebMux/favicons/` |
-| Per-service cookies/storage | Managed by WebKit via `WKWebsiteDataStore(forIdentifier:)` |
+| Per-service cookies/storage | `~/Library/WebKit/com.webmux.app/WebsiteDataStore/<service id>` |
+| Settings | UserDefaults domain `com.webmux.app` |
+| Logs | `log show --last 1h --info --predicate 'subsystem == "com.webmux.app"'` |
 
 </details>
+
+## Upgrading from the Swift version
+
+Up to v0.4.0 WebMux was a Swift/SwiftUI app. The current version is built with Tauri and uses the same services, logins and settings in place: install it and everything carries over. [FEATURES.md](FEATURES.md) lists how each feature moved over. The Swift code is at tag `swift-final`.
 
 ## Troubleshooting
 
 **Keychain password prompt on every rebuild** — Services like WhatsApp use WebCrypto keys stored in the macOS Keychain. When you rebuild, the binary's code signature changes and macOS asks for permission again. To fix this once:
 
 1. Open **Keychain Access**
-2. Search for **WebMux WebCrypto**
-3. Double-click the entry → **Access Control** tab
+2. Search for **WebCrypto**, and open the entry for `com.webmux.app`
+3. **Access Control** tab
 4. Select **Allow all applications to access this item** → **Save Changes**
 
 ## Dependencies
 
-- [FaviconFinder](https://github.com/will-lumley/FaviconFinder) — favicon detection
-- [SwiftSoup](https://github.com/scinfu/SwiftSoup) — HTML parsing (transitive)
+- [Tauri](https://tauri.app) 2 and [wry](https://github.com/tauri-apps/wry): windows and WebKit web views
+- [objc2](https://github.com/madsmtm/objc2): AppKit/WebKit calls that Tauri doesn't cover
+- [ureq](https://github.com/algesten/ureq), [scraper](https://github.com/causal-agent/scraper), [image](https://github.com/image-rs/image): icon discovery
+- [oslog](https://github.com/steven-joruk/oslog): macOS unified logging
 
 ## License
 

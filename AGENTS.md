@@ -2,76 +2,95 @@
 
 ## Project Overview
 
-WebMux is a native macOS (14+) desktop app that aggregates web services into a single sidebar-driven window. It is a lightweight alternative to Ferdium/Franz, built with Swift 6 / SwiftUI / WKWebView. The app is ~5MB and uses the system WebKit engine.
+WebMux is a native macOS (14+) desktop app that aggregates web services into a single
+sidebar-driven window. It is a lightweight alternative to Ferdium/Franz, built with
+Tauri 2 / Rust on the system WebKit engine (WKWebView). The app is ~10 MB.
+
+Until tag `swift-final` it was a Swift 6 / SwiftUI app. The Tauri app is a drop-in
+replacement: same bundle id, files, settings and website data stores (see FEATURES.md).
 
 ## Tech Stack
 
-- **Language:** Swift 6.0 (strict concurrency enabled)
-- **UI:** SwiftUI with `NavigationSplitView`
-- **Web engine:** WKWebView (system WebKit)
-- **Session isolation:** `WKWebsiteDataStore(forIdentifier: UUID)` — requires macOS 14+
-- **Build system:** Swift Package Manager (SPM)
-- **Dependencies:** FaviconFinder (→ SwiftSoup)
+- **Language:** Rust (2021 edition), plus HTML/CSS/JS for WebMux's own UI
+- **Framework:** Tauri 2 with the `unstable` feature (several webviews in one window)
+- **Web engine:** WKWebView through wry; extra WebKit/AppKit glue through `objc2`
+- **Session isolation:** `profile_identifier(service.id)` = `WKWebsiteDataStore(forIdentifier:)`, macOS 14+
+- **Build:** Cargo + Tauri CLI (`npx @tauri-apps/cli@2`), wrapped by `build.sh`. No Xcode.
 
 ## Project Structure
 
 ```
 WebMux/
-├── Package.swift                 # SPM manifest
-├── build.sh                      # Build/bundle/install script
-├── Sources/WebMux/
-│   ├── WebMuxApp.swift           # @main App entry, WindowGroup
-│   ├── ServiceStore.swift        # Service model + JSON persistence
-│   ├── WebViewManager.swift      # WKWebView pool with isolated data stores
-│   ├── ContentView.swift         # Main UI: sidebar + webview detail
-│   ├── AddServiceView.swift      # "Add Service" sheet (name + URL)
-│   └── FaviconFetcher.swift      # Favicon download + disk cache
+├── Cargo.toml / build.rs       # crate; build.rs embeds version (git describe) and build date
+├── tauri.conf.json             # bundle id com.webmux.app, name WebMux, signing "WebMux Dev"
+├── Info.plist                  # merged into the bundle (camera/mic strings, ATS)
+├── capabilities/sidebar.json   # which webviews may call app commands
+├── build.sh                    # bundle / test / isolated / install
+├── src/
+│   ├── main.rs                 # window, sidebar, service webviews, popups, downloads, commands
+│   ├── store.rs                # services.json (Swift-compatible format)
+│   ├── favicon.rs              # icon discovery for the editor
+│   ├── native.rs               # objc2 glue: JS dialogs, window.close, camera/mic, save panel,
+│   │                           #   script message handlers, window frame, UserDefaults, relaunch
+│   └── logging.rs              # unified log, subsystem com.webmux.app
+└── ui/                         # index.html (sidebar), editor.html, settings.html, about.html,
+                                # links.js, blob-downloads.js, page-debug.js, test.html
 ```
 
 ## Key Patterns
 
-### Concurrency
-All UI-facing classes use `@MainActor @Observable`. Swift 6 strict concurrency is enforced — do not use `nonisolated` or `@Sendable` workarounds without good reason.
+### Compatibility with the Swift app's data
+Don't change these without a migration: bundle id `com.webmux.app` (it locates website data in
+`~/Library/WebKit/com.webmux.app/` and the WebCrypto keychain item), the `services.json` format
+(uppercase UUIDs, `faviconPath`, `faviconSourceURL`), and the UserDefaults keys
+`mainWindowFrame`, `preloadServices`, `mediaPermissions`, `debugPages`.
 
-### Service Persistence
-Services are stored as a JSON array at `~/Library/Application Support/WebMux/services.json`. The `ServiceStore` class handles load/save. Default services are written on first launch.
+### Threads
+AppKit/WebKit calls in `native.rs` must run on the main thread. Sync Tauri commands run there;
+otherwise use `with_webview` or `run_on_main_thread`.
 
-### WebView Lifecycle
-`WebViewManager` lazily creates `WKWebView` instances and keeps them alive in a `[UUID: WKWebView]` dictionary. This prevents page reloads when switching between services in the sidebar. Each webview gets its own `WKWebsiteDataStore(forIdentifier:)` for cookie/storage isolation.
+### Web view lifecycle
+Each service gets a child webview of the main window, created lazily (or by the staggered
+preload) and kept alive; switching shows one and hides the rest. Labels are
+`svc-<uuid>-<n>`, new on every Refresh, because Tauri keeps a closed label reserved for a while.
 
-### Favicon Caching
-Favicons are fetched via `FaviconFinder` and cached as PNG files in `~/Library/Application Support/WebMux/favicons/{uuid}.png`. The path is stored in `Service.faviconPath`. Missing favicons fall back to the SF Symbol `globe`.
+### What wry doesn't do (filled in by native.rs)
+Methods are added to wry's UI delegate class (`class_addMethod`) for JS alert/confirm/prompt and
+`webViewDidClose`, and its camera/mic method is replaced. This must happen before service
+webviews are created: WebKit checks the delegate's methods when it is assigned. wry's navigation
+delegate can't be replaced, so `ui/links.js` sends cross-site link clicks through `window.open`
+and the popup policy.
+
+### Trust boundary
+Service pages and popups get no Tauri IPC (`capabilities/sidebar.json` lists only WebMux's own
+pages). Service pages reach the app only through the WKScriptMessageHandler names
+`blobDownload` and `webmuxDebug`, added per service webview. Don't add them to popups: a popup
+shares its opener's content controller, and adding a name twice throws.
 
 ## Build & Run
 
 ```bash
-./build.sh run          # debug build + launch
-./build.sh install      # release build + copy to /Applications
-./build.sh clean        # remove build artifacts
+./build.sh test       # unit tests
+./build.sh bundle     # release .app in target/release/bundle/macos/
+./build.sh isolated   # run the bundle on an APFS clone of your real data (CFFIXED_USER_HOME)
+./build.sh install    # quit the installed app, replace /Applications/WebMux.app, launch
+./build.sh run        # cargo run (unbundled; different data dirs, no camera)
 ```
 
-The script creates a `.app` bundle with an `Info.plist` so macOS treats it as a proper application (Dock icon, Cmd+Tab).
+Needs Command Line Tools, Rust (`~/.cargo/bin`, the script adds it to PATH) and Node (`npx`).
+Releases: push a `v*` tag; `.github/workflows/release.yml` publishes `WebMux-<tag>.zip` for `install.sh`.
 
 ## Common Modifications
 
-### Adding a default service
-Edit `Service.defaults` in `ServiceStore.swift`. Note: defaults are only written on first launch (when `services.json` doesn't exist). To reset, delete `~/Library/Application Support/WebMux/services.json`.
-
-### Changing the user agent
-Edit `WebViewManager.userAgent`. The current value mimics Safari 17 on macOS to prevent web apps from serving mobile layouts.
-
-### Adding notification badge support
-Would require implementing `WKNavigationDelegate` and/or `WKScriptMessageHandler` on each webview to observe title changes or inject JS that monitors unread counts.
-
-### Adding keyboard shortcuts for service switching
-Add `.keyboardShortcut()` modifiers to sidebar items in `ContentView`, or use `Cmd+1..9` bindings mapped to `store.services` indices.
-
-### Adding drag-to-reorder services
-Replace the `ForEach` in `ContentView` with one that supports `.onMove` and persist the new order via `ServiceStore.save()`.
+- **Changing the user agent:** `SAFARI_UA` in `src/main.rs`.
+- **Popup / external link rules:** `popup_policy` in `src/main.rs` and the copy in `ui/links.js`.
+- **Built-in service list:** `catalog` in `ui/editor.html`.
+- **New command for WebMux's own pages:** add it to `generate_handler!` in `main.rs`; the
+  window or webview must be listed in `capabilities/sidebar.json`.
 
 ## Constraints
 
 - macOS 14+ only (for `WKWebsiteDataStore(forIdentifier:)`)
-- No Xcode project — built entirely via SPM + `build.sh`
-- No code signing — the app runs unsigned locally. For distribution, add signing to `build.sh`
-- Web services that block embedded browsers (e.g., some Google services) may require user-agent tweaks
+- Only one copy may run at a time (the app checks for another `com.webmux.app` process,
+  except when `CFFIXED_USER_HOME` is set)
+- Local builds are signed with the self-signed "WebMux Dev" certificate; releases are ad-hoc signed

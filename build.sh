@@ -21,7 +21,7 @@ bundle_version() {
 }
 
 bundle() {
-    export WEBMUX_VERSION="${WEBMUX_VERSION:-$(git -C "$SCRIPT_DIR" describe --tags --always --dirty 2>/dev/null || echo dev)}"
+    export WEBMUX_VERSION="${WEBMUX_VERSION:-$(git -C "$SCRIPT_DIR" describe --tags --match "v*" --always --dirty 2>/dev/null || echo dev)}"
     export WEBMUX_BUILD_DATE="$(date '+%Y-%m-%d')"
     local version; version="$(bundle_version)"
     info "Building release bundle $WEBMUX_VERSION..."

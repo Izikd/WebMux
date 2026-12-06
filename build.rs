@@ -5,7 +5,7 @@ fn main() {
     // `git describe --tags --always`, overridable by the release workflow.
     let version = std::env::var("WEBMUX_VERSION").ok().filter(|v| !v.is_empty()).unwrap_or_else(|| {
         Command::new("git")
-            .args(["describe", "--tags", "--always", "--dirty"])
+            .args(["describe", "--tags", "--match", "v*", "--always", "--dirty"])
             .output()
             .ok()
             .filter(|o| o.status.success())

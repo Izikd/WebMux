@@ -1,0 +1,24 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "WebMux",
+  "mainBinaryName": "WebMux",
+  "version": "0.1.0",
+  "identifier": "com.webmux.app",
+  "build": { "frontendDist": "ui" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app"],
+    "icon": ["AppIcon.icns", "icons/icon.png"],
+    "copyright": "MIT License",
+    "macOS": {
+      "minimumSystemVersion": "14.0",
+      "signingIdentity": "WebMux Dev",
+      "entitlements": "WebMux.entitlements"
+    }
+  }
+}

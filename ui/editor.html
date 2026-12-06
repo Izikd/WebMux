@@ -1,0 +1,175 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  body { margin: 0; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; height: 100vh; box-sizing: border-box; }
+  h2 { margin: 0; font-size: 15px; }
+  input[type=text] { width: 100%; box-sizing: border-box; padding: 5px 7px; border-radius: 5px;
+                     border: 1px solid var(--divider); background: var(--field); color: CanvasText; font: inherit; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row input { flex: 1; }
+  #catalog { max-height: 150px; overflow-y: auto; display: none; border: 1px solid var(--divider); border-radius: 6px; }
+  #catalog div { padding: 4px 8px; display: flex; justify-content: space-between; }
+  #catalog div:hover { background: color-mix(in srgb, AccentColor 20%, transparent); }
+  #catalog small { color: var(--secondary); }
+  label { color: var(--secondary); font-size: 12px; }
+  #icons { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; min-height: 80px; }
+  .icon { display: flex; align-items: center; gap: 12px; padding: 6px; border-radius: 8px; background: var(--row); }
+  .icon.selected { background: color-mix(in srgb, AccentColor 25%, transparent); }
+  .icon img { width: 32px; height: 32px; border-radius: 8px; }
+  .icon span { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #status { color: var(--secondary); font-size: 12px; }
+  #error { color: #d33; font-size: 12px; min-height: 1em; }
+  .buttons { display: flex; gap: 8px; }
+  .buttons .spacer { flex: 1; }
+  button { font: inherit; padding: 3px 12px; }
+  #remove { color: #d33; }
+</style>
+</head>
+<body>
+<h2 id="title">Add Service</h2>
+<input type="text" id="search" placeholder="Search known services…" autocomplete="off">
+<div id="catalog"></div>
+<label>Name</label>
+<input type="text" id="name" autocomplete="off">
+<label>URL</label>
+<div class="row"><input type="text" id="url" placeholder="https://" autocomplete="off"><button id="fetch">Fetch Icons</button></div>
+<label>Icon</label>
+<div id="status"></div>
+<div id="icons"></div>
+<div id="error"></div>
+<div class="buttons">
+  <button id="remove" hidden>Remove Service</button>
+  <span class="spacer"></span>
+  <button id="cancel">Cancel</button>
+  <button id="save">Add</button>
+</div>
+<script>
+  const { invoke } = window.__TAURI__.core;
+  const editId = window.__WEBMUX_EDIT_ID__ || null;
+  const $ = id => document.getElementById(id);
+  const catalog = [
+    ['WhatsApp', 'https://web.whatsapp.com', 'Messaging'], ['Telegram', 'https://web.telegram.org', 'Messaging'],
+    ['Google Messages', 'https://messages.google.com/web', 'Messaging'], ['Signal', 'https://signal.org/en/', 'Messaging'],
+    ['Discord', 'https://discord.com/app', 'Messaging'], ['Slack', 'https://app.slack.com', 'Messaging'],
+    ['Microsoft Teams', 'https://teams.microsoft.com', 'Messaging'], ['Messenger', 'https://www.messenger.com', 'Messaging'],
+    ['Skype', 'https://web.skype.com', 'Messaging'], ['Google Chat', 'https://chat.google.com', 'Messaging'],
+    ['Element (Matrix)', 'https://app.element.io', 'Messaging'], ['Wire', 'https://app.wire.com', 'Messaging'],
+    ['Gmail', 'https://mail.google.com', 'Email'], ['Outlook', 'https://outlook.live.com', 'Email'],
+    ['ProtonMail', 'https://mail.proton.me', 'Email'], ['Yahoo Mail', 'https://mail.yahoo.com', 'Email'],
+    ['Fastmail', 'https://app.fastmail.com', 'Email'], ['Twitter / X', 'https://x.com', 'Social'],
+    ['Instagram', 'https://www.instagram.com', 'Social'], ['Facebook', 'https://www.facebook.com', 'Social'],
+    ['LinkedIn', 'https://www.linkedin.com', 'Social'], ['Reddit', 'https://www.reddit.com', 'Social'],
+    ['Mastodon', 'https://mastodon.social', 'Social'], ['Threads', 'https://www.threads.net', 'Social'],
+    ['Notion', 'https://www.notion.so', 'Productivity'], ['Google Calendar', 'https://calendar.google.com', 'Productivity'],
+    ['Google Drive', 'https://drive.google.com', 'Productivity'], ['Trello', 'https://trello.com', 'Productivity'],
+    ['Todoist', 'https://app.todoist.com', 'Productivity'], ['Asana', 'https://app.asana.com', 'Productivity'],
+    ['Linear', 'https://linear.app', 'Productivity'], ['GitHub', 'https://github.com', 'Productivity'],
+    ['ChatGPT', 'https://chat.openai.com', 'Productivity'], ['YouTube', 'https://www.youtube.com', 'Media'],
+    ['Spotify', 'https://open.spotify.com', 'Media'], ['YouTube Music', 'https://music.youtube.com', 'Media'],
+    ['Twitch', 'https://www.twitch.tv', 'Media'],
+  ];
+
+  let icons = [];
+  let selectedIcon = null;     // index into icons, or null = keep current icon
+  let savedSource = null;      // faviconSourceURL of the service being edited
+  let fetchToken = 0;
+
+  function drawCatalog() {
+    const q = $('search').value.trim().toLowerCase();
+    const box = $('catalog');
+    if (!q) { box.style.display = 'none'; return; }
+    const matches = catalog.filter(([n]) => n.toLowerCase().includes(q));
+    box.replaceChildren(...matches.map(([name, url, cat]) => {
+      const d = document.createElement('div');
+      d.innerHTML = '<span></span><small></small>';
+      d.firstChild.textContent = name;
+      d.lastChild.textContent = cat;
+      d.onclick = () => { $('name').value = name; $('url').value = url; $('search').value = ''; drawCatalog(); fetchIcons(); };
+      return d;
+    }));
+    box.style.display = matches.length ? 'block' : 'none';
+  }
+
+  function drawIcons() {
+    $('icons').replaceChildren(...icons.map((icon, i) => {
+      const d = document.createElement('div');
+      d.className = 'icon' + (i === selectedIcon ? ' selected' : '');
+      const img = document.createElement('img');
+      img.src = 'data:image/png;base64,' + icon.png_base64;
+      const label = document.createElement('span');
+      label.textContent = icon.label;
+      label.title = icon.source_url;
+      d.append(img, label);
+      d.onclick = () => { selectedIcon = i; drawIcons(); preview(); };
+      return d;
+    }));
+  }
+
+  // While editing, show the picked icon in the sidebar; it's only saved on Save.
+  function preview() {
+    if (!editId) return;
+    const png = selectedIcon === null ? null : icons[selectedIcon].png_base64;
+    invoke('preview_icon', { id: editId, pngBase64: png });
+  }
+
+  async function fetchIcons() {
+    const url = $('url').value.trim();
+    if (!url) return;
+    const token = ++fetchToken;
+    icons = []; selectedIcon = null; drawIcons(); preview();
+    $('status').textContent = 'Looking for icons…';
+    try {
+      const found = await invoke('fetch_icons', { url });
+      if (token !== fetchToken) return;
+      icons = found;
+      // Pre-select the saved icon when editing, otherwise the best-scored one.
+      const saved = icons.findIndex(i => i.source_url === savedSource);
+      selectedIcon = icons.length ? (saved >= 0 ? saved : 0) : null;
+      $('status').textContent = icons.length ? '' : 'No icons found.';
+      preview();
+    } catch (e) {
+      if (token === fetchToken) $('status').textContent = String(e);
+    }
+    drawIcons();
+  }
+
+  async function save() {
+    $('error').textContent = '';
+    const icon = selectedIcon === null ? null
+      : { png_base64: icons[selectedIcon].png_base64, source_url: icons[selectedIcon].source_url };
+    try {
+      await invoke('save_service', { input: { id: editId, name: $('name').value, url: $('url').value, icon } });
+    } catch (e) { $('error').textContent = String(e); }
+  }
+
+  $('search').oninput = drawCatalog;
+  $('fetch').onclick = fetchIcons;
+  $('url').onkeydown = e => { if (e.key === 'Enter') fetchIcons(); };
+  $('save').onclick = save;
+  $('cancel').onclick = () => invoke('close_window');
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') invoke('close_window'); });
+  $('remove').onclick = () => {
+    if (confirm(`Remove "${$('name').value}"? This also deletes its login and website data.`)) {
+      invoke('remove_service', { id: editId });
+    }
+  };
+
+  (async () => {
+    if (!editId) { $('search').focus(); return; }
+    const s = await invoke('get_service', { id: editId });
+    if (!s) return;
+    $('title').textContent = 'Edit Service';
+    $('save').textContent = 'Save';
+    $('remove').hidden = false;
+    $('name').value = s.name;
+    $('url').value = s.url;
+    savedSource = s.faviconSourceURL || null;
+    if (s.icon) $('status').textContent = 'Current icon is kept unless you pick another. Click Fetch Icons to choose.';
+    $('name').focus();
+  })();
+</script>
+</body>
+</html>

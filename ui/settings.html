@@ -1,0 +1,54 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  body { margin: 0; padding: 18px 22px; display: flex; flex-direction: column; gap: 14px; }
+  h3 { margin: 0 0 4px; font-size: 13px; }
+  p { margin: 0; color: var(--secondary); font-size: 12px; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  button { font: inherit; padding: 3px 12px; }
+  .done { align-self: flex-end; }
+  .section { margin: 6px 0 -6px; color: var(--secondary); font-size: 11px; text-transform: uppercase; }
+  .mono { font: 10px ui-monospace, monospace; margin-top: 4px; -webkit-user-select: text; user-select: text; }
+</style>
+</head>
+<body>
+<div>
+  <label class="row"><span>Preload all services at launch</span><input type="checkbox" id="preload"></label>
+  <p>Loads every service in the background, one at a time, so they're ready when you switch.</p>
+</div>
+<div class="row">
+  <div><h3>Camera and microphone</h3><p>Forget the choices you asked WebMux to remember.</p></div>
+  <button id="reset">Reset</button>
+</div>
+<h3 class="section">Troubleshooting</h3>
+<div>
+  <label class="row"><span>Debug logging for web pages</span><input type="checkbox" id="debug"></label>
+  <p>Writes each page's console output, errors, connection activity and a once-a-minute heartbeat to the macOS log.
+     The log may contain page text. Applies to services loaded after the change: use Refresh, or Restart WebMux.</p>
+  <p class="mono">log show --last 2h --style compact --predicate 'subsystem == "com.webmux.app" AND category == "PageDebug"'</p>
+</div>
+<div class="row">
+  <div><h3>Restart WebMux</h3><p>Quits and reopens WebMux. Unlike Refresh, this also restarts WebKit's networking process.</p></div>
+  <button id="restart">Restart</button>
+</div>
+<button class="done" id="done">Done</button>
+<script>
+  const { invoke } = window.__TAURI__.core;
+  const $ = id => document.getElementById(id);
+  invoke('get_settings').then(s => {
+    $('preload').checked = s.preload;
+    $('reset').disabled = !s.has_media_decisions;
+    $('debug').checked = s.debug_pages;
+  });
+  $('debug').onchange = () => invoke('set_debug_pages', { value: $('debug').checked });
+  $('restart').onclick = () => invoke('restart_app');
+  $('preload').onchange = () => invoke('set_preload', { value: $('preload').checked });
+  $('reset').onclick = async () => { await invoke('reset_media_decisions'); $('reset').disabled = true; };
+  $('done').onclick = () => invoke('close_window');
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' || e.key === 'Enter') invoke('close_window'); });
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+:root {
+  color-scheme: light dark;
+  --bar: #ececec;
+  --divider: #d0d0d0;
+  --secondary: #808080;
+  --field: #fff;
+  --row: rgba(128, 128, 128, .15);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bar: #2a2a2a; --divider: #000; --field: #1e1e1e; }
+}
+body { font: 13px -apple-system, BlinkMacSystemFont, sans-serif; -webkit-user-select: none; user-select: none; cursor: default; }
+input { -webkit-user-select: text; user-select: text; }

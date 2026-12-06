@@ -1,0 +1,90 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Spike test page</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 14px -apple-system, sans-serif; margin: 24px; max-width: 760px; }
+  section { border: 1px solid color-mix(in srgb, CanvasText 20%, transparent); border-radius: 8px; padding: 12px 16px; margin: 12px 0; }
+  h2 { font-size: 15px; margin: 0 0 6px; }
+  .expect { opacity: .7; font-size: 12px; }
+  code { font-size: 12px; }
+  #out { white-space: pre-wrap; font: 12px ui-monospace, monospace; }
+</style>
+</head>
+<body>
+<h1>Service <span id="svc"></span></h1>
+
+<section>
+  <h2>1. Isolation</h2>
+  <p>localStorage counter for this service: <b id="count"></b> <button id="inc">+1</button></p>
+  <p><a href="https://httpbin.org/cookies/set?webmux_svc=" id="setcookie">Set an httpbin cookie for this service</a>
+     · <a href="https://httpbin.org/cookies">Show httpbin cookies</a></p>
+  <p class="expect">Expect: Test A and Test B keep separate counters and separate httpbin cookies, and both survive an app restart.</p>
+</section>
+
+<section>
+  <h2>2. Popups</h2>
+  <p><button id="popup">window.open() same-origin popup</button>
+     <button id="popupext">window.open(https://example.com)</button>
+     <a href="https://example.com" target="_blank">target=_blank link</a></p>
+  <p class="expect">Expect: each opens a separate window. The same-origin popup sends a message back through
+     <code>window.opener</code>, which shows up below (this is what OAuth sign-in popups rely on).</p>
+</section>
+
+<section>
+  <h2>3. Downloads</h2>
+  <p><a id="blob" download="spike-blob.txt">blob: download</a>
+     · <a href="https://httpbin.org/response-headers?Content-Disposition=attachment%3B%20filename%3Dspike-http.json">HTTP attachment</a>
+     · <a href="https://httpbin.org/bytes/2048">HTTP octet-stream</a></p>
+  <p class="expect">Expect: each lands in ~/Downloads and this page stays put.</p>
+</section>
+
+<section>
+  <h2>4. Things WebMux handles today</h2>
+  <p><button id="alert">alert()</button> <button id="confirm">confirm()</button> <button id="prompt">prompt()</button>
+     <input type="file" multiple> <button id="cam">Camera + mic</button></p>
+  <p class="expect">Expect: file picker opens. alert/confirm/prompt are expected NOT to work (wry has no handler on macOS).
+     Camera only works in the bundled .app, which has a usage description.</p>
+</section>
+
+<div id="out"></div>
+
+<script>
+  const svc = new URLSearchParams(location.search).get('svc') || '?';
+  document.getElementById('svc').textContent = svc;
+  document.title = 'Test ' + svc;
+  const out = document.getElementById('out');
+  const log = msg => out.textContent += new Date().toLocaleTimeString() + '  ' + msg + '\n';
+
+  const key = 'spike-counter';
+  const show = () => document.getElementById('count').textContent = localStorage.getItem(key) || '0';
+  document.getElementById('inc').onclick = () => { localStorage.setItem(key, (+localStorage.getItem(key) || 0) + 1); show(); };
+  show();
+  document.getElementById('setcookie').href += svc;
+
+  window.addEventListener('message', e => log('message from popup: ' + JSON.stringify(e.data)));
+  document.getElementById('popup').onclick = () => {
+    const w = window.open('popup.html?from=' + svc, 'spikepopup', 'width=420,height=320');
+    log('window.open returned ' + (w ? 'a window' : 'null'));
+  };
+  document.getElementById('popupext').onclick = () => window.open('https://example.com', '_blank');
+
+  const blob = new Blob(['hello from service ' + svc + '\n'], { type: 'text/plain' });
+  document.getElementById('blob').href = URL.createObjectURL(blob);
+
+  document.getElementById('alert').onclick = () => { alert('alert from ' + svc); log('alert() returned'); };
+  document.getElementById('confirm').onclick = () => log('confirm() returned ' + confirm('Confirm?'));
+  document.getElementById('prompt').onclick = () => log('prompt() returned ' + JSON.stringify(prompt('Name?', 'x')));
+  document.querySelector('input[type=file]').onchange = e => log('picked ' + [...e.target.files].map(f => f.name).join(', '));
+  document.getElementById('cam').onclick = async () => {
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      log('got media: ' + s.getTracks().map(t => t.kind).join(', '));
+      s.getTracks().forEach(t => t.stop());
+    } catch (e) { log('getUserMedia failed: ' + e); }
+  };
+</script>
+</body>
+</html>

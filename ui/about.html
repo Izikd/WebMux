@@ -1,0 +1,47 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  body { margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+  img { width: 80px; height: 80px; }
+  h1 { font-size: 20px; margin: 4px 0 0; }
+  .sub { color: var(--secondary); font-size: 12px; }
+  .tiny { color: var(--secondary); font-size: 11px; opacity: .8; }
+  hr { width: 70%; border: 0; border-top: 1px solid var(--divider); margin: 6px 0; }
+  dl { display: grid; grid-template-columns: 60px 1fr; gap: 4px 8px; font-size: 11px; text-align: left; margin: 0; }
+  dt { color: var(--secondary); text-align: right; }
+  dd { margin: 0; -webkit-user-select: text; user-select: text; }
+  a { font-size: 11px; color: LinkText; cursor: pointer; }
+  button { font: inherit; padding: 3px 18px; margin-top: 6px; }
+</style>
+</head>
+<body>
+<img src="app-icon.png" alt="">
+<h1>WebMux</h1>
+<div class="sub" id="version"></div>
+<div class="tiny" id="built"></div>
+<hr>
+<div>All your web apps in one native macOS window.</div>
+<dl>
+  <dt>Engine</dt><dd>System WebKit (WKWebView)</dd>
+  <dt>Runtime</dt><dd id="runtime"></dd>
+  <dt>License</dt><dd>MIT</dd>
+</dl>
+<a id="github">GitHub Repository</a>
+<button id="ok">OK</button>
+<script>
+  const { invoke } = window.__TAURI__.core;
+  const $ = id => document.getElementById(id);
+  invoke('get_about').then(a => {
+    $('version').textContent = 'Version ' + a.version;
+    $('built').textContent = 'Built ' + a.build_date;
+    $('runtime').textContent = a.runtime;
+  });
+  $('github').onclick = () => invoke('open_github');
+  $('ok').onclick = () => invoke('close_window');
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') invoke('close_window'); });
+</script>
+</body>
+</html>

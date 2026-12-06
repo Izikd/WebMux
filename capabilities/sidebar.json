@@ -1,0 +1,7 @@
+{
+  "identifier": "app-ui",
+  "description": "Only WebMux's own pages (sidebar, editor, settings, about) may call app commands. Service pages and popups get no IPC.",
+  "webviews": ["sidebar"],
+  "windows": ["editor-*", "settings", "about"],
+  "permissions": ["core:default"]
+}

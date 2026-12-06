@@ -1,0 +1,96 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="common.css">
+<style>
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  body { display: flex; flex-direction: column; align-items: center; background: var(--bar);
+         border-right: 1px solid var(--divider); box-sizing: border-box; }
+  #list { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-top: 8px; flex: 1;
+          overflow-y: auto; width: 100%; scrollbar-width: none; }
+  .svc { position: relative; width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center;
+         flex: none; cursor: pointer; }
+  .svc.selected { background: color-mix(in srgb, AccentColor 20%, transparent); }
+  .svc.drop-target { outline: 2px solid AccentColor; }
+  .svc img, .svc .globe { width: 32px; height: 32px; border-radius: 7px; pointer-events: none; }
+  .svc .globe { display: grid; place-items: center; font-size: 18px; color: var(--secondary); }
+  .svc.refreshing img, .svc.refreshing .globe { opacity: .3; }
+  .svc.refreshing::after { content: ''; position: absolute; width: 16px; height: 16px; border-radius: 50%;
+         border: 2px solid var(--secondary); border-top-color: transparent; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .tool { width: 36px; height: 36px; border: 0; background: none; color: var(--secondary); font-size: 18px;
+          cursor: pointer; border-radius: 8px; flex: none; }
+  .tool:hover { color: CanvasText; }
+  #tools { display: flex; flex-direction: column; gap: 4px; padding-bottom: 8px; }
+</style>
+</head>
+<body>
+<div id="list"></div>
+<div id="tools">
+  <button class="tool" id="settings" title="Settings">⚙︎</button>
+  <button class="tool" id="add" title="Add Service">＋</button>
+</div>
+<script>
+  const { invoke } = window.__TAURI__.core;
+  const list = document.getElementById('list');
+  let services = [];
+  let dragged = null;
+
+  function item(s, selected, refreshing) {
+    const el = document.createElement('div');
+    el.className = 'svc' + (s.id === selected ? ' selected' : '') + (refreshing.includes(s.id) ? ' refreshing' : '');
+    el.title = s.name;
+    el.draggable = true;
+    if (s.icon) {
+      const img = document.createElement('img');
+      img.src = s.icon;
+      el.append(img);
+    } else {
+      const g = document.createElement('div');
+      g.className = 'globe';
+      g.textContent = '🌐';
+      el.append(g);
+    }
+    el.onclick = () => invoke('select_service', { id: s.id });
+    el.oncontextmenu = e => { e.preventDefault(); invoke('service_menu', { id: s.id }); };
+
+    // Drag to reorder, like the Swift sidebar.
+    el.ondragstart = e => { dragged = s.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', s.id); };
+    el.ondragend = () => { dragged = null; render(); };
+    el.ondragover = e => { if (dragged) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; } };
+    el.ondragenter = () => {
+      if (!dragged || dragged === s.id) return;
+      const ids = services.map(x => x.id);
+      const from = ids.indexOf(dragged), to = ids.indexOf(s.id);
+      ids.splice(to, 0, ids.splice(from, 1)[0]);
+      services = ids.map(id => services.find(x => x.id === id));
+      invoke('reorder_services', { ids });
+      draw(lastSelected, lastRefreshing);
+    };
+    el.ondrop = e => e.preventDefault();
+    return el;
+  }
+
+  let lastSelected = null, lastRefreshing = [];
+  function draw(selected, refreshing) {
+    lastSelected = selected; lastRefreshing = refreshing;
+    list.replaceChildren(...services.map(s => item(s, selected, refreshing)));
+  }
+
+  async function render() {
+    if (dragged) return; // don't rebuild under the pointer mid-drag
+    const state = await invoke('get_sidebar');
+    services = state.services;
+    draw(state.selected, state.refreshing);
+  }
+
+  document.getElementById('add').onclick = () => invoke('open_editor', { id: null });
+  document.getElementById('settings').onclick = () => invoke('open_settings');
+  document.addEventListener('contextmenu', e => e.preventDefault());
+
+  window.__TAURI__.event.listen('state-changed', render);
+  render().then(() => { if (lastSelected) invoke('select_service', { id: lastSelected }); });
+</script>
+</body>
+</html>

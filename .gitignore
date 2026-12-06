@@ -1,18 +1,13 @@
 # Build artifacts
+/target/
+/gen/
+
+# Swift app (removed; kept ignored for old checkouts and `git checkout swift-final`)
 .build/
-WebMux.app/
-
-# Auto-generated
-Sources/WebMux/BuildInfo.swift
-
-# SPM
 .swiftpm/
 Package.resolved
+Sources/WebMux/BuildInfo.swift
+WebMux.app/
 
 # macOS
 .DS_Store
-*.xcodeproj
-xcuserdata/
-
-# App bundle signatures (local dev signing)
-*.app/Contents/_CodeSignature/

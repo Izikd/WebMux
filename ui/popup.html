@@ -1,0 +1,21 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Spike popup</title>
+<style>:root { color-scheme: light dark; } body { font: 14px -apple-system, sans-serif; margin: 24px; }</style>
+</head>
+<body>
+<h2>Popup</h2>
+<p id="status"></p>
+<button onclick="window.close()">window.close()</button>
+<script>
+  const from = new URLSearchParams(location.search).get('from');
+  const status = document.getElementById('status');
+  if (window.opener) {
+    window.opener.postMessage({ hello: 'from popup', opener: from }, '*');
+    status.textContent = 'window.opener is set; sent a message back to service ' + from + '.';
+  } else {
+    status.textContent = 'window.opener is null (sign-in popups would break).';
+  }
+</script>
+</body>
+</html>
